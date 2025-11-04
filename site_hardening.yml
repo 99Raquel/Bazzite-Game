@@ -1,0 +1,8 @@
+---
+- name: Bazzite Game Center Hardening
+  hosts: gamecenter
+  become: true
+  vars_files:
+    - group_vars/gamecenter.yml
+  roles:
+    - bazzite_hardening

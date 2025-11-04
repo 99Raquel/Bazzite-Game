@@ -1,0 +1,3 @@
+mounts: []
+quota_enabled: false
+set_nocow_paths: []   # Solo si el FS es Btrfs y se desea desactivar CoW

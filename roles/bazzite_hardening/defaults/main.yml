@@ -1,0 +1,39 @@
+# Bazzite (Fedora Atomic/Universal Blue) hardening defaults
+# Adjust per site needs.
+bazzite_users:
+  - name: gamer
+    state: present
+    groups: ["wheel"]
+    password_lock: true
+
+allow_ssh: false
+ssh_allow_password: false
+ssh_allowlist_cidrs: []    # e.g., ["192.168.1.0/24"]
+
+firewalld_enabled: true
+firewalld_services_allow: ["mdns"]   # minimal LAN discovery if needed
+firewalld_ports_allow: []            # e.g., ["27036/tcp","27037/udp"] for Steam Remote Play
+
+flatpak_restrict: true
+flatpak_block_permissions:
+  - "--filesystem=host"
+  - "--filesystem=home"
+  - "--socket=pcsc"
+  - "--system-talk-name=org.freedesktop.Flatpak"
+  - "--device=all"
+
+selinux_state: enforcing
+
+# Kiosk & session reset
+enable_kiosk: true
+kiosk_user: "gamer"
+session_autoreset: true
+autoreset_idle_minutes: 5
+
+# Content filtering via DNS (set on NetworkManager)
+dns_servers: ["1.1.1.3","1.0.0.3"]  # Malware/Adult filtered Cloudflare (family)
+lock_dns: true
+
+# Auto-update
+rpm_ostree_auto_update: true
+flatpak_auto_update: true

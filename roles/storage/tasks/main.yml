@@ -1,0 +1,40 @@
+- name: Asegurar utilidades de FS
+  ansible.builtin.package:
+    name: ["e2fsprogs", "xfsprogs", "util-linux"]
+    state: present
+
+- name: Crear puntos de montaje
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    mode: "0755"
+  loop: "{{ mounts }}"
+
+- name: Montar volúmenes declarados
+  ansible.posix.mount:
+    path: "{{ item.path }}"
+    src: "{{ item.src }}"
+    fstype: "{{ item.fstype }}"
+    opts: "{{ item.opts }}"
+    state: "{{ item.state }}"
+  loop: "{{ mounts }}"
+
+- name: Persistir en /etc/fstab
+  ansible.builtin.template:
+    src: fstab.j2
+    dest: /etc/fstab
+    mode: "0644"
+  notify: remount all
+
+- name: Marcar rutas como NoCoW si FS es Btrfs
+  vars:
+    is_btrfs: "{{ 'btrfs' in (ansible_facts.mounts | map(attribute='fstype') | list) }}"
+  when: is_btrfs and (set_nocow_paths | length > 0)
+  ansible.builtin.command: chattr +C {{ item }}
+  loop: "{{ set_nocow_paths }}"
+  changed_when: false
+
+handlers:
+  - name: remount all
+    ansible.builtin.command: mount -a
+    changed_when: false

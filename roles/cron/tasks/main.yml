@@ -1,0 +1,57 @@
+- name: Registrar tareas como timers de systemd (Bazzite/Atomic)
+  when: use_systemd_timers | bool
+  block:
+    - name: Crear unit files de servicios
+      ansible.builtin.copy:
+        dest: "/etc/systemd/system/{{ item.name }}.service"
+        mode: "0644"
+        content: |
+          [Unit]
+          Description={{ item.description | default(item.name) }}
+
+          [Service]
+          Type=oneshot
+          ExecStart={{ item.service.exec_start }}
+      loop: "{{ systemd_timers }}"
+
+    - name: Crear unit files de timers
+      ansible.builtin.copy:
+        dest: "/etc/systemd/system/{{ item.name }}.timer"
+        mode: "0644"
+        content: |
+          [Unit]
+          Description={{ item.description | default(item.name) }}
+
+          [Timer]
+          OnCalendar={{ item.on_calendar }}
+          AccuracySec=1m
+          Persistent=true
+
+          [Install]
+          WantedBy=timers.target
+      loop: "{{ systemd_timers }}"
+
+    - name: Recargar systemd y habilitar timers
+      ansible.builtin.systemd:
+        daemon_reload: true
+
+    - name: Enable + start timers
+      ansible.builtin.service:
+        name: "{{ item.name }}.timer"
+        enabled: true
+        state: started
+      loop: "{{ systemd_timers }}"
+
+- name: Registrar tareas en cron (modo clásico)
+  when: not (use_systemd_timers | bool)
+  ansible.builtin.cron:
+    name: "{{ item.name }}"
+    user: "{{ item.user | default('root') }}"
+    minute: "{{ item.minute | default('0') }}"
+    hour: "{{ item.hour | default('*') }}"
+    day: "{{ item.day | default('*') }}"
+    month: "{{ item.month | default('*') }}"
+    weekday: "{{ item.weekday | default('*') }}"
+    job: "{{ item.job }}"
+    state: present
+  loop: "{{ cron_jobs }}"

@@ -1,0 +1,2 @@
+# Archivo gestionado por Ansible – NO editar a mano
+%{{ sudoers_template.admins_group }} ALL=(ALL) NOPASSWD: {{ sudoers_template.nopasswd_cmds | join(', ') }}

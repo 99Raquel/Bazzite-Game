@@ -1,0 +1,8 @@
+- name: Site – Laboratorios Académico y Game Center (Bazzite)
+  hosts: all
+  gather_facts: true
+  roles:
+    - { role: procesos, tags: ["procesos", "servicios"] }
+    - { role: usuarios, tags: ["usuarios", "permisos"] }
+    - { role: cron, tags: ["automatizacion", "timers", "cron"] }
+    - { role: storage, tags: ["storage", "fs"] }

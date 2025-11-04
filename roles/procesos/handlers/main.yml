@@ -1,0 +1,10 @@
+---
+- name: restart systemd-journald
+  ansible.builtin.service:
+    name: systemd-journald
+    state: restarted
+
+- name: reboot for rpm-ostree changes
+  ansible.builtin.reboot:
+    msg: "Reboot por cambios de rpm-ostree"
+    reboot_timeout: 1200

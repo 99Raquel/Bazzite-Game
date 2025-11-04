@@ -1,0 +1,4 @@
+# Gestionado por Ansible – persistencia de montajes
+{% for m in mounts %}
+{{ m.src }} {{ m.path }} {{ m.fstype }} {{ m.opts }} 0 2
+{% endfor %}

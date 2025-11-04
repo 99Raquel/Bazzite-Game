@@ -1,0 +1,14 @@
+# Example overrides for your Game Center hosts
+allow_ssh: false
+firewalld_ports_allow:
+  - "27036/tcp"
+  - "27037/udp"
+bazzite_users:
+  - name: gamer
+    state: present
+    groups: ["wheel"]
+    password_lock: true
+enable_kiosk: true
+kiosk_user: "gamer"
+session_autoreset: true
+autoreset_idle_minutes: 5

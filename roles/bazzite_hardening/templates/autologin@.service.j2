@@ -1,0 +1,10 @@
+[Unit]
+Description=Kiosk autologin for {{ kiosk_user }}
+After=systemd-user-sessions.service getty@tty1.service
+
+[Service]
+Environment=XDG_SESSION_TYPE=wayland
+ExecStart=-/usr/libexec/agetty --autologin {{ kiosk_user }} --noclear %I $TERM
+
+[Install]
+WantedBy=getty.target

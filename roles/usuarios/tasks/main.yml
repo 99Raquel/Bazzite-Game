@@ -1,0 +1,35 @@
+- name: Crear grupos del laboratorio
+  ansible.builtin.group:
+    name: "{{ item }}"
+    state: present
+  loop: "{{ lab_groups }}"
+
+- name: Crear usuarios del laboratorio
+  ansible.builtin.user:
+    name: "{{ item.name }}"
+    shell: "{{ item.shell | default('/bin/bash') }}"
+    groups: "{{ item.groups | default([]) | join(',') }}"
+    state: present
+    create_home: true
+  loop: "{{ lab_users }}"
+
+- name: Instalar claves SSH
+  ansible.posix.authorized_key:
+    user: "{{ item.name }}"
+    key: "{{ item.ssh_key }}"
+    state: present
+  when: item.ssh_key is defined
+  loop: "{{ lab_users }}"
+
+- name: Forzar expiración de contraseña cuando aplique
+  ansible.builtin.command: chage -M {{ item.password_expire_days }} {{ item.name }}
+  changed_when: false
+  when: item.password_expire_days is defined
+  loop: "{{ lab_users }}"
+
+- name: Configurar sudoers (NOPASSWD controlado)
+  ansible.builtin.template:
+    src: sudoers-lab.j2
+    dest: /etc/sudoers.d/99-lab
+    mode: "0440"
+    validate: "visudo -cf %s"

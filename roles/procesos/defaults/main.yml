@@ -1,0 +1,6 @@
+proc_tools: ["btop", "iotop", "sysstat"]
+base_services_enable: ["sshd", "crond"]
+journald:
+  rate_limit_burst: 20000
+  rate_limit_interval: 30s
+  storage: persistent

@@ -1,0 +1,64 @@
+# Contexto
+lab_context: "estandar-labs-2025"
+
+# Preferencias por plataforma
+use_systemd_timers: true          # Bazzite/Atomic ⇒ timers en lugar de cron
+prefer_flatpak_for_apps: true     # Aplicaciones de usuario
+
+# ==== PROCESOS Y SERVICIOS ====
+proc_tools: ["btop", "iotop", "sysstat"]
+base_services_enable:
+  - sshd
+  - crond  # en Fedora/Bazzite el servicio de cron es crond, aunque se usen timers
+
+journald:
+  rate_limit_burst: 20000
+  rate_limit_interval: 30s
+  storage: persistent
+
+# ==== USUARIOS ====
+lab_groups: ["devops", "estudiantes", "cabinas"]
+lab_users:
+  - name: elias
+    groups: ["wheel", "devops"]
+    shell: /bin/bash
+    ssh_key: "ssh-ed25519 AAAA... elias@laptop"
+  - name: invitado
+    groups: ["estudiantes"]
+    shell: /bin/bash
+    password_expire_days: 30
+
+sudoers_template:
+  admins_group: "wheel"
+  nopasswd_cmds: ["/usr/bin/systemctl", "/usr/bin/journalctl"]
+
+# ==== AUTOMATIZACIÓN (systemd timers) ====
+systemd_timers:
+  - name: lab-top-snapshot
+    description: "Snapshot de top (rendimiento)"
+    on_calendar: "*:0/10"   # cada 10 minutos
+    service:
+      exec_start: "/usr/local/bin/top_snapshot.sh"
+  - name: lab-restart-failed
+    description: "Reintento de servicios fallidos"
+    on_calendar: "*:0/15"   # cada 15 minutos
+    service:
+      exec_start: "/usr/local/bin/restart_failed_services.sh"
+
+# ==== STORAGE ====
+mounts:
+  - path: /games
+    src: "/dev/sdb1"
+    fstype: xfs
+    opts: "defaults,noatime,discard"
+    state: mounted
+  - path: /backup
+    src: "/dev/sdc1"
+    fstype: ext4
+    opts: "defaults,noatime"
+    state: mounted
+
+# Optimización para Btrfs (si /games está en btrfs)
+set_nocow_paths:
+  - /games
+quota_enabled: false

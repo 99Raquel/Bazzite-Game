@@ -1,0 +1,10 @@
+[Unit]
+Description=Reset {{ kiosk_user }} home on logout/idle
+After=graphical.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/auto_reset_session.sh
+
+[Install]
+WantedBy=multi-user.target

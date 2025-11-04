@@ -1,0 +1,179 @@
+---
+- name: Ensure SELinux state
+  ansible.builtin.selinux:
+    policy: targeted
+    state: "{{ selinux_state }}"
+
+- name: Create kiosk/content group users
+  ansible.builtin.user:
+    name: "{{ item.name }}"
+    state: "{{ item.state | default('present') }}"
+    groups: "{{ item.groups | default([]) }}"
+    password_lock: "{{ item.password_lock | default(true) }}"
+    create_home: true
+  loop: "{{ bazzite_users }}"
+
+- name: Disable SSH if not allowed
+  ansible.builtin.systemd:
+    name: sshd.service
+    state: stopped
+    enabled: false
+  when: not allow_ssh
+
+- name: SSH hardening (if enabled)
+  ansible.builtin.blockinfile:
+    path: /etc/ssh/sshd_config.d/99-hardening.conf
+    create: true
+    block: |
+      PasswordAuthentication {{ 'yes' if ssh_allow_password else 'no' }}
+      PermitRootLogin no
+      X11Forwarding no
+      AllowTcpForwarding no
+  when: allow_ssh
+
+- name: Limit SSH to allowlist (firewalld rich rules)
+  ansible.posix.firewalld:
+    rich_rule: 'rule family="ipv4" source address="{{ item }}" service name="ssh" accept'
+    permanent: true
+    immediate: true
+    state: enabled
+  loop: "{{ ssh_allowlist_cidrs | default([]) }}"
+  when: allow_ssh and ssh_allowlist_cidrs | length > 0
+
+- name: Ensure firewalld
+  ansible.builtin.systemd:
+    name: firewalld
+    state: "{{ 'started' if firewalld_enabled else 'stopped' }}"
+    enabled: "{{ firewalld_enabled }}"
+
+- name: Allow minimal services
+  ansible.posix.firewalld:
+    service: "{{ item }}"
+    permanent: true
+    state: enabled
+    immediate: true
+  loop: "{{ firewalld_services_allow }}"
+  when: firewalld_enabled
+
+- name: Allow specific ports
+  ansible.posix.firewalld:
+    port: "{{ item }}"
+    permanent: true
+    state: enabled
+    immediate: true
+  loop: "{{ firewalld_ports_allow }}"
+  when: firewalld_enabled and firewalld_ports_allow | length > 0
+
+- name: Configure DNS filtering (NetworkManager)
+  ansible.builtin.copy:
+    dest: /etc/NetworkManager/conf.d/10-family-dns.conf
+    content: |
+      [main]
+      dns=default
+      rc-manager=unmanaged
+
+      [global-dns-domain-*]
+      servers={{ dns_servers | join(';') }}
+    owner: root
+    group: root
+    mode: '0644'
+
+- name: Lock DNS via nftables (prevent outbound 53 to non-approved)
+  ansible.builtin.copy:
+    dest: /etc/nftables.d/30-dns-lock.nft
+    content: |
+      table inet filter {
+        chain output {
+          type filter hook output priority 0;
+          ip dport 53 udp counter reject
+          ip6 dport 53 udp counter reject
+        }
+      }
+    mode: '0644'
+  when: lock_dns
+
+- name: Enable rpm-ostree auto-updates
+  ansible.builtin.copy:
+    dest: /etc/rpm-ostreed.conf.d/10-auto.conf
+    content: |
+      [Daemon]
+      AutomaticUpdatePolicy={{ 'stage' if rpm_ostree_auto_update else 'off' }}
+    mode: '0644'
+
+- name: Setup Flatpak auto updates (systemd timer)
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/flatpak-update.timer
+    content: |
+      [Unit]
+      Description=Daily Flatpak Update Timer
+
+      [Timer]
+      OnCalendar=*-*-* 03:30:00
+      Persistent=true
+
+      [Install]
+      WantedBy=timers.target
+    mode: '0644'
+
+- name: Setup Flatpak auto updates service
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/flatpak-update.service
+    content: |
+      [Unit]
+      Description=Update all Flatpaks
+
+      [Service]
+      Type=oneshot
+      ExecStart=/usr/bin/flatpak update -y
+    mode: '0644'
+
+- name: Enable flatpak update timer
+  ansible.builtin.systemd:
+    name: flatpak-update.timer
+    enabled: "{{ flatpak_auto_update }}"
+    state: "{{ 'started' if flatpak_auto_update else 'stopped' }}"
+
+- name: Restrict Flatpak dangerous perms (paranoid baseline)
+  ansible.builtin.shell: |
+    set -e
+    for app in $(flatpak list --app --columns=application); do
+      flatpak override ${app} {{ flatpak_block_permissions | join(' ') }} || true
+    done
+  args:
+    executable: /bin/bash
+  when: flatpak_restrict
+
+- name: Enable kiosk autologin (agetty@tty1)
+  ansible.builtin.template:
+    src: autologin@.service.j2
+    dest: /etc/systemd/system/autologin@.service
+    mode: '0644'
+  when: enable_kiosk
+
+- name: Enable autologin on tty1
+  ansible.builtin.systemd:
+    name: autologin@tty1.service
+    enabled: true
+    state: started
+  when: enable_kiosk
+
+- name: Install auto-reset script
+  ansible.builtin.copy:
+    src: auto_reset_session.sh
+    dest: /usr/local/bin/auto_reset_session.sh
+    mode: '0755'
+  when: session_autoreset
+
+- name: Install auto-reset service
+  ansible.builtin.template:
+    src: auto_reset_session.service.j2
+    dest: /etc/systemd/system/auto_reset_session.service
+    mode: '0644'
+  when: session_autoreset
+
+- name: Enable auto-reset service
+  ansible.builtin.systemd:
+    name: auto_reset_session.service
+    enabled: true
+    state: started
+  when: session_autoreset

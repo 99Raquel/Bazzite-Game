@@ -1,0 +1,5 @@
+lab_groups: []
+lab_users: []
+sudoers_template:
+  admins_group: "wheel"
+  nopasswd_cmds: []
